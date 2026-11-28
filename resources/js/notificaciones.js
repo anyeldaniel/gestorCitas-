@@ -230,17 +230,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 const subJSON = subscription.toJSON();
                 const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-                await fetch(bodyData.routePush, {
+                const response = await fetch(bodyData.routePush, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
                     },
                     body: JSON.stringify({
                         endpoint: subJSON.endpoint,
                         keys: subJSON.keys
                     })
                 });
+
+                if (!response.ok) {
+                    throw new Error(`Error al guardar la suscripción Push: ${response.status}`);
+                }
 
                 console.log('¡Suscripción Push exitosa!');
             } catch (error) {

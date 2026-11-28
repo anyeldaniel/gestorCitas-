@@ -7,7 +7,7 @@
     <title>@yield('title', 'Syncrostyle SPA — The Beauty Room')</title>
 
     {{-- ✅ PWA MANIFEST Y METADATOS --}}
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="{{ asset('manifest.json') }}" crossorigin="use-credentials">
     <meta name="theme-color" content="#0A5C9E">
     <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
 
