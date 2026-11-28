@@ -12,11 +12,9 @@
 
 @section('content')
 @php
-    // MODIFICADO: separar todas las citas próximas y conservar la primera para los consejos.
     $citasPendientes = $citas->whereIn('estado', ['pendiente', 'confirmada'])->sortBy('fecha');
     $proximaCita = $citasPendientes->first();
 
-    // MODIFICADO PARA PAGINAR DE 6 EN 6
     $historialColeccion = $citas->whereIn('estado', ['completada', 'cancelada'])->sortByDesc('fecha');
     $paginaActual = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage() ?: 1;
     $porPagina = 6;
@@ -37,9 +35,6 @@
     });
     $visitasRealizadas = $citas->where('estado', 'completada')->count();
 
-    // ==========================================
-    // LÓGICA DINÁMICA DE TIPS Y DESCRIPCIÓN
-    // ==========================================
     $nombreServicio = strtolower($proximaCita->servicio->nombre_servicio ?? '');
     $descripcionServicio = $proximaCita->servicio->descripcion ?? 'Un ritual exclusivo diseñado para renovar tu energía y devolverte el equilibrio.';
     
@@ -57,14 +52,12 @@
 @endphp
 
 <main class="dashboard-wrapper">
-    {{-- TARJETA CENTRAL DE ÉXITO (Gracias por tu reseña) --}}
     @if(session('success'))
         <div id="modal-exito-resena" style="position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 99999; display: flex; align-items: center; justify-content: center;">
             <div style="background: #fff; padding: 2.5rem 2rem; border-radius: 16px; width: 90%; max-width: 380px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.1); position: relative;">
                 
-                <!-- Icono decorativo -->
-                <div style="width: 60px; height: 60px; background: #edf8f0; color: #245c32; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem auto; font-size: 1.8rem; font-weight: bold;">
-                    ✓
+                <div style="width: 60px; height: 60px; background: #edf8f0; color: #245c32; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.2rem auto;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
 
                 <h3 style="font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; color: #1f1d1a; margin: 0 0 0.5rem 0;">
@@ -82,7 +75,6 @@
         </div>
     @endif
 
-    {{-- ERRORES DE VALIDACIÓN O GENERALES --}}
     @if(session('error') || $errors->any())
         <div role="alert" style="margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #e5b3b3; border-radius: 8px; background: #fff1f1; color: #842626;">
             @if(session('error'))
@@ -98,7 +90,6 @@
         </div>
     @endif
 
-    <!-- HERO & STATS -->
     <header class="hero-section">
         <section class="hero-text">
             <span class="hero-subtitle">Tu espacio personal</span>
@@ -124,7 +115,6 @@
         </aside>
     </header>
 
-    <!-- PRÓXIMA CITA -->
     <section class="proxima-cita-section">
         <header class="section-header">
             <div class="section-title">
@@ -135,7 +125,6 @@
         </header>
 
         @if($citasPendientes->count() > 0)
-            <!-- BARRA DE FILTROS Y ORDENAMIENTO -->
             <div class="reservas-controles-bar">
                 <div class="reservas-filtros-estado" role="group" aria-label="Filtrar reservas por estado">
                     <button type="button" class="filtro-estado-btn is-active" data-filtro-estado="todos">
@@ -173,7 +162,6 @@
                 </div>
             </div>
 
-            <!-- MENSAJE SI UN FILTRO NO TIENE RESULTADOS -->
             <div id="proximas-sin-resultados" class="empty-state" style="display: none; margin-bottom: 2rem;">
                 No hay reservas que coincidan con el filtro seleccionado.
             </div>
@@ -208,7 +196,6 @@
                      data-pago="{{ $estaPagado ? 'pagado' : 'pendiente' }}"
                      data-estado-cita="{{ $cita->estado }}">
                     
-                    <!-- COLUMNA IZQUIERDA: TIPS DINÁMICOS -->
                     <aside class="tips-column">
                         <article class="card-tip-bienestar">
                             <span class="tip-label">PARA TI:</span>
@@ -218,16 +205,12 @@
                         </article>
 
                         <article class="card-prepara-visita" style="text-align: center; padding: 2.5rem 1.5rem; display: flex; flex-direction: column; justify-content: center; align-items: center; background-color: transparent; border: 1px solid #e8e2dd; border-radius: 12px;">
-                            
-                            <!-- Título con el mismo tamaño y tipo de letra que el Tip de bienestar -->
                             <h3 class="tip-title" style="margin-bottom: 1rem;">Tu momento comienza aquí</h3>
                             
-                            <!-- Texto con el mismo tamaño y tipo de letra que el Tip de bienestar -->
                             <p class="tip-text" style="margin-bottom: 1.5rem;">
                                 Te esperamos con todo listo para consentirte. Solo trae tu mejor actitud, nosotros nos encargamos del resto.
                             </p>
 
-                            <!-- Decoración con SVGs (Diamantes) -->
                             <div style="display: flex; gap: 0.5rem; justify-content: center; align-items: center; color: #8b5e3c;">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M6 3h12l4 6-10 13L2 9z"></path>
@@ -239,7 +222,6 @@
                         </article>
                     </aside>
 
-                    <!-- COLUMNA CENTRO: TARJETA TICKET -->
                     <article class="cita-ticket">
                         <div class="ticket-fecha">
                             <span class="mes">{{ $fechaCarbon->translatedFormat('M') }}</span>
@@ -265,7 +247,12 @@
                                         {{ $estadoPagoTexto }}
                                     </span>
                                     <span class="badge {{ $cita->estado === 'confirmada' ? 'badge-pagado' : 'badge-pendiente' }}">
-                                        {{ $cita->estado === 'confirmada' ? '✓ CITA CONFIRMADA' : '● CITA PENDIENTE' }}
+                                        @if($cita->estado === 'confirmada')
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display: inline-block; vertical-align: baseline; margin-right: 4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        @else
+                                            ●
+                                        @endif
+                                        {{ $cita->estado === 'confirmada' ? 'CITA CONFIRMADA' : 'CITA PENDIENTE' }}
                                     </span>
                                 </div>
                             </div>
@@ -318,7 +305,6 @@
                         </div>
                     </article>
 
-                    <!-- COLUMNA DERECHA: PAGO -->
                     <aside class="cita-pago-sidebar">
                         <div>
                             <span class="pago-total-label">
@@ -363,7 +349,6 @@
             @endforelse
         </div>
 
-        <!-- PAGINADOR DE PRÓXIMAS CITAS -->
         @if($citasPendientes->count() > 0)
             <div id="proximas-pagination-container" class="historial-pagination-container" style="margin-top: 1rem; margin-bottom: 4rem;">
                 <div id="proximas-pagination-info" class="historial-pagination-info">
@@ -378,7 +363,6 @@
         @endif
     </section>
 
-    <!-- HISTORIAL -->
     <section class="historial-section">
         <header class="section-header">
             <div class="section-title">
@@ -432,11 +416,16 @@
                         
                         @if(!$esCancelada && !$yaCalifico)
                             <button type="button" class="btn-calificar" 
-                                    onclick="abrirModalResena({{ $cita->id }}, '{{ $cita->trabajador->nombre ?? 'Especialista' }}')">
-                                ⭐ Calificar atención
+                                    onclick="abrirModalResena({{ $cita->id }}, '{{ $cita->trabajador->nombre ?? 'Especialista' }}')"
+                                    style="display: flex; align-items: center; gap: 6px;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="#f5b301" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                                Calificar atención
                             </button>
                         @elseif(!$esCancelada)
-                            <span class="badge-calificado">✓ Ya calificaste esta cita</span>
+                            <span class="badge-calificado" style="display: inline-flex; align-items: center; gap: 4px;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                Ya calificaste esta cita
+                            </span>
                         @endif
                     </div>
 
@@ -449,14 +438,12 @@
                 <p class="empty-state">Aún no tienes visitas registradas.</p>
             @endforelse
 
-            {{-- PAGINADOR DE 6 EN 6 --}}
             @if($historialPaginado->hasPages())
                 <div class="historial-pagination-container">
                     <div class="historial-pagination-info">
                         Mostrando del {{ $historialPaginado->firstItem() ?? 0 }} al {{ $historialPaginado->lastItem() ?? 0 }} de {{ $historialPaginado->total() }} registros del historial
                     </div>
                     <div class="historial-pagination-buttons">
-                        {{-- Botón Anterior --}}
                         @if ($historialPaginado->onFirstPage())
                             <button type="button" class="btn-paginacion disabled" disabled>← Anterior</button>
                         @else
@@ -465,7 +452,6 @@
 
                         <span class="paginacion-numeros">Página {{ $historialPaginado->currentPage() }} de {{ $historialPaginado->lastPage() }}</span>
 
-                        {{-- Botón Siguiente --}}
                         @if ($historialPaginado->hasMorePages())
                             <a href="{{ $historialPaginado->nextPageUrl() }}" class="btn-paginacion">Siguiente →</a>
                         @else
@@ -479,10 +465,6 @@
 
 </main>
 
-<!-- ============================================
-     MODAL DE RESEÑA 
-     ============================================ -->
-
 <div id="modal-resena-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center;">
    
     <form id="form-resena" method="POST" action="{{ route('resenas.store', 0) }}" 
@@ -492,7 +474,6 @@
         <input type="hidden" name="cita_id" id="resena-cita-id">
         <input type="hidden" name="puntuacion" id="resena-puntuacion" value="0">
 
-        <!-- Botón cerrar -->
         <button type="button" onclick="cerrarModalResena()" style="position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #888; line-height: 1;">×</button>
 
         <div style="text-align: center; margin-bottom: 1.5rem;">
@@ -500,7 +481,6 @@
             <p style="font-size: 0.85rem; color: #888; margin: 0;">¿Cómo fue tu atención con <strong id="resena-nombre-terapeuta" style="color: #8b5e3c; font-size: 1rem;"></strong>?</p>
         </div>
 
-        <!-- Estrellas -->
         <div style="display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 0.5rem;">
             <span class="estrella-clic" data-valor="1" style="font-size: 2.5rem; color: #d1c7bd; cursor: pointer; user-select: none;">★</span>
             <span class="estrella-clic" data-valor="2" style="font-size: 2.5rem; color: #d1c7bd; cursor: pointer; user-select: none;">★</span>
@@ -511,14 +491,16 @@
         
         <p id="texto-puntuacion" style="text-align: center; font-size: 0.85rem; color: #888; margin-bottom: 1.5rem; min-height: 1.2rem;">Selecciona una puntuación</p>
 
-        <!-- Comentario -->
         <label for="comentario-resena" style="display: block; font-size: 0.7rem; font-weight: 700; color: #888; text-transform: uppercase; margin-bottom: 0.5rem;">Comentario (opcional)</label>
         <textarea id="comentario-resena" name="comentario" placeholder="Cuéntanos tu experiencia..." rows="3" style="width: 100%; box-sizing: border-box; padding: 0.8rem; border: 1px solid #e8e2dd; border-radius: 8px; font-family: inherit; resize: vertical; margin-bottom: 1.5rem;"></textarea>
 
-        <!-- Botones -->
-        <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-            <button type="button" onclick="cerrarModalResena()" style="padding: 0.6rem 1.5rem; border-radius: 24px; border: 1px solid #e8e2dd; background: transparent; color: #4a4640; font-weight: 600; font-size: 0.75rem; cursor: pointer;">Cancelar</button>
-            <button type="submit" id="btn-enviar-resena" disabled style="padding: 0.6rem 1.5rem; border-radius: 24px; border: none; background: #1f1d1a; color: #fff; font-weight: 600; font-size: 0.75rem; cursor: pointer; opacity: 0.5;">Enviar Calificación</button>
+        <div style="display: flex; gap: 1rem; justify-content: center; margin-top: 1.5rem;">
+            <button type="button" onclick="cerrarModalResena()" style="padding: 0.8rem 2rem; border-radius: 30px; border: 1px solid #d1c7bd; background: transparent; color: #4a4640; font-weight: 600; font-size: 0.8rem; cursor: pointer; transition: all 0.3s ease;">
+                Cancelar
+            </button>
+            <button type="submit" id="btn-enviar-resena" disabled style="padding: 0.8rem 2rem; border-radius: 30px; border: none; background: #1f1d1a; color: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; opacity: 0.5; transition: all 0.3s ease;">
+                Enviar Calificación
+            </button>
         </div>
     </form>
 </div>

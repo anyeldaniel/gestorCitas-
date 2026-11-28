@@ -10,7 +10,17 @@ document.addEventListener('DOMContentLoaded', function() {
         const inputPuntuacion = document.getElementById('resena-puntuacion');
         let puntuacionSeleccionada = 0;
 
-        const etiquetas = { 1: 'Muy malo 😞', 2: 'Malo 😕', 3: 'Regular 😐', 4: 'Bueno 😊', 5: '¡Excelente! 🤩' };
+        // SVG de una pequeña estrella para acompañar el texto de forma elegante
+        const svgEstrella = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display: inline-block; vertical-align: text-bottom; margin-left: 4px; color: #c9a063;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>`;
+
+        // Mensajes profesionales sin emojis
+        const etiquetas = { 
+            1: 'Muy mala', 
+            2: 'Mala', 
+            3: 'Regular', 
+            4: 'Muy buena', 
+            5: 'Excelente' 
+        };
 
         window.abrirModalResena = function(citaId, nombreTerapeuta) {
             puntuacionSeleccionada = 0;
@@ -50,7 +60,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 estrellas.forEach(e => {
                     e.style.color = parseInt(e.dataset.valor) <= puntuacionSeleccionada ? '#f5b301' : '#d1c7bd';
                 });
-                textoPuntuacion.innerHTML = `Has seleccionado <strong>${puntuacionSeleccionada} de 5</strong> — ${etiquetas[puntuacionSeleccionada]}`;
+                
+                // Inyectamos el texto elegante con la estrella SVG
+                textoPuntuacion.innerHTML = `Has seleccionado <strong>${puntuacionSeleccionada} de 5</strong> — ${etiquetas[puntuacionSeleccionada]} ${svgEstrella}`;
+                
                 inputPuntuacion.value = puntuacionSeleccionada;
                 btnEnviar.disabled = false;
                 btnEnviar.style.opacity = '1';
