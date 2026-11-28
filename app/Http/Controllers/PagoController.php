@@ -291,6 +291,15 @@ class PagoController extends Controller
             );
         }
 
+        if (!$this->reservaTemporalVigente($reserva)) {
+            session()->forget('reserva_pendiente');
+
+            return redirect()->route('clientes.reserva')->with(
+                'error',
+                'No puedes agendar una cita en una fecha u hora que ya pasó.'
+            );
+        }
+
         $servicios = $this->serviciosDeReserva($reserva);
         $servicioPrincipal = $servicios->firstWhere('id', $reserva['servicio_id']);
         $trabajadoresIds = array_values(array_unique(array_map(
@@ -348,6 +357,15 @@ class PagoController extends Controller
             return redirect()->route('clientes.reserva')->with(
                 'error',
                 'La selección de la cita expiró o no es válida. Vuelve a seleccionar una cita.'
+            );
+        }
+
+        if (!$this->reservaTemporalVigente($reserva)) {
+            session()->forget('reserva_pendiente');
+
+            return redirect()->route('clientes.reserva')->with(
+                'error',
+                'No puedes agendar una cita en una fecha u hora que ya pasó.'
             );
         }
 
@@ -529,6 +547,21 @@ class PagoController extends Controller
                 $reserva['trabajador_id'],
                 $reserva['servicio_id']
             );
+    }
+
+    private function reservaTemporalVigente(array $reserva): bool
+    {
+        try {
+            $inicioCita = Carbon::createFromFormat(
+                'Y-m-d H:i',
+                $reserva['fecha'] . ' ' . $reserva['hora'],
+                'America/Caracas'
+            );
+
+            return $inicioCita->greaterThan(Carbon::now('America/Caracas'));
+        } catch (\Throwable $exception) {
+            return false;
+        }
     }
 
     private function serviciosDeReserva(array $reserva)

@@ -18,7 +18,7 @@
         </div>
 
         {{-- Acción exclusiva del Administrador --}}
-        @if(auth()->user()->rol === 'admin')
+        @if(auth()->user()?->rol === 'admin')
             <button type="button" class="btn-agregar-servicio" onclick="abrirModalAgregarServicio()">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -104,12 +104,12 @@
                             Consultar
                         </button>
 
-                        @if(auth()->user()->rol === 'cliente')
+                        @if(auth()->user()?->rol === 'cliente')
                             <a href="{{ route('clientes.reserva') }}?servicio_id={{ $idSimulado }}&nombre={{ urlencode($nombreServicio) }}&precio={{ $precioSimulado }}&porcentaje={{ $porcentajeAgendadoSimulado }}" class="btn-primario">
                                 Reservar
                             </a>
 
-                        @elseif(auth()->user()->rol === 'admin')
+                        @elseif(auth()->user()?->rol === 'admin')
                             {{-- Botón Editar con Ícono SVG --}}
                             <button type="button" class="btn-icono-accion btn-editar" onclick="editarServicio('{{ $idSimulado }}')" title="Editar Servicio">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -124,7 +124,7 @@
                                 </svg>
                             </button>
 
-                        @elseif(auth()->user()->rol === 'recepcion')
+                        @elseif(auth()->user()?->rol === 'recepcion')
                             {{-- CORRECCIÓN: Se eliminó el style="background-color: #4f8eff;" para que use el color marrón de .btn-primario --}}
                             <a href="{{ route('clientes.reserva') }}?servicio_id={{ $idSimulado }}&nombre={{ urlencode($nombreServicio) }}&precio={{ $precioSimulado }}&porcentaje={{ $porcentajeAgendadoSimulado }}" class="btn-primario">
                                 Agendar Cita
@@ -145,7 +145,7 @@
      ONBOARDING DE BIENVENIDA — 3 PASOS
      Solo se muestra a clientes (no admin, no recepcionista, no trabajador)
      ============================================ --}}
-@if(auth()->user()->rol === 'cliente')
+@if(auth()->user()?->rol === 'cliente')
 <dialog id="onboardingBienvenida" class="onboarding-bienvenida">
 
     {{-- Marca superior --}}

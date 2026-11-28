@@ -46,7 +46,7 @@
             </div>
 
             <!-- Botón Registrar (solo admin) -->
-            @if(auth()->check() && auth()->user()->rol === 'admin')
+            @if(auth()->check() && auth()->user()?->rol === 'admin')
             <button type="button" class="btn-terapeuta-agregar" onclick="abrirModalAgregar()">
                 <span class="icono-mas">+</span> Registrar Especialista
             </button>
@@ -206,7 +206,7 @@
                 </button>
                 <!-- FIN BOTÓN DE RESEÑAS -->
 
-                @if(auth()->check() && auth()->user()->rol === 'admin')
+                @if(auth()->check() && auth()->user()?->rol === 'admin')
                 <div style="display:flex; gap:0.25rem; width:100%;">
                     <button type="button" class="btn-terapeuta-editar" style="flex:1;" onclick="editarTerapeuta({{ $terapeuta->id }})">Editar Info</button>
                     <button type="button" class="btn-terapeuta-eliminar" style="flex:1;" onclick="eliminarTerapeuta({{ $terapeuta->id }})">Dar de Baja</button>

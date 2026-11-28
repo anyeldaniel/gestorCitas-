@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use App\Models\Cita;
 use App\Models\Servicio;
 use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class ReservaController extends Controller
 {
@@ -52,8 +54,23 @@ class ReservaController extends Controller
             'trabajadores_por_servicio.*'   => 'integer|exists:usuarios,id,rol,trabajador',
             'trabajador_id_alternativo'     => 'nullable|integer|exists:usuarios,id,rol,trabajador',
             'fecha'                         => 'required|date|after_or_equal:today',
-            'hora'                          => 'required',
+            'hora'                          => 'required|date_format:H:i',
+        ], [
+            'fecha.after_or_equal' => 'No puedes agendar una cita en una fecha u hora que ya pasó.',
         ]);
+
+        $ahora = Carbon::now('America/Caracas');
+        $inicioCita = Carbon::createFromFormat(
+            'Y-m-d H:i',
+            $request->fecha . ' ' . $request->hora,
+            'America/Caracas'
+        );
+
+        if ($inicioCita->lessThanOrEqualTo($ahora)) {
+            throw ValidationException::withMessages([
+                'hora' => 'No puedes agendar una cita en una fecha u hora que ya pasó.',
+            ]);
+        }
 
         $servicios = Servicio::whereIn('id', $request->servicios)->get();
         $trabajadoresArray = array_map('intval', $request->trabajadores_por_servicio);

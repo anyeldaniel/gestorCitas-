@@ -8,6 +8,7 @@
 
 @section('content')
 <main class="modulo-reserva" id="modulo-reserva" 
+      data-fecha-hoy="{{ \Carbon\Carbon::now('America/Caracas')->toDateString() }}"
       data-especialistas="{{ json_encode($serviciosAgrupados->flatten()->map(function($s) {
           return [
               'id' => $s->id,
@@ -49,7 +50,7 @@
         @if(!(session('terapeutas_alternativos') && session('terapeutas_alternativos')->count() > 0))
             <input type="hidden" name="trabajador_id_alternativo" id="input-alternativo" value="">
         @endif
-        <input type="hidden" name="fecha" id="input-fecha" value="{{ old('fecha') }}">
+        <input type="hidden" name="fecha" id="input-fecha" min="{{ \Carbon\Carbon::now('America/Caracas')->toDateString() }}" value="{{ old('fecha') }}">
         <input type="hidden" name="hora" id="input-hora" value="{{ old('hora') }}">
 
         <div class="panel-header">

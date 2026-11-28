@@ -7,6 +7,7 @@ use App\Models\Pago;
 use App\Models\Servicio;
 use App\Models\User;
 use App\Notifications\NuevaCitaNotification;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -16,6 +17,86 @@ use Tests\TestCase;
 class ReservaPagoFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_yesterday_booking_is_rejected(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 28, 12, 0, 0, 'America/Caracas'));
+
+        try {
+            $cliente = $this->crearUsuario('cliente');
+            $trabajador = $this->crearUsuario('trabajador');
+            $servicio = $this->crearServicio();
+
+            $this->actingAs($cliente)
+                ->postJson(route('clientes.reserva.store'), [
+                    'servicios' => [$servicio->id],
+                    'trabajadores_por_servicio' => [$servicio->id => $trabajador->id],
+                    'fecha' => '2026-11-27',
+                    'hora' => '10:00',
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('fecha');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_today_past_hour_is_rejected(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 28, 12, 0, 0, 'America/Caracas'));
+
+        try {
+            $cliente = $this->crearUsuario('cliente');
+            $trabajador = $this->crearUsuario('trabajador');
+            $servicio = $this->crearServicio();
+
+            $this->actingAs($cliente)
+                ->postJson(route('clientes.reserva.store'), [
+                    'servicios' => [$servicio->id],
+                    'trabajadores_por_servicio' => [$servicio->id => $trabajador->id],
+                    'fecha' => '2026-11-28',
+                    'hora' => '10:00',
+                ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('hora');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_today_future_and_tomorrow_are_accepted(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 28, 12, 0, 0, 'America/Caracas'));
+
+        try {
+            $clienteHoy = $this->crearUsuario('cliente');
+            $trabajador = $this->crearUsuario('trabajador');
+            $servicio = $this->crearServicio();
+
+            $this->actingAs($clienteHoy)
+                ->postJson(route('clientes.reserva.store'), [
+                    'servicios' => [$servicio->id],
+                    'trabajadores_por_servicio' => [$servicio->id => $trabajador->id],
+                    'fecha' => '2026-11-28',
+                    'hora' => '14:30',
+                ])
+                ->assertOk()
+                ->assertJsonPath('success', true);
+
+            $clienteManana = $this->crearUsuario('cliente');
+            $this->actingAs($clienteManana)
+                ->postJson(route('clientes.reserva.store'), [
+                    'servicios' => [$servicio->id],
+                    'trabajadores_por_servicio' => [$servicio->id => $trabajador->id],
+                    'fecha' => '2026-11-29',
+                    'hora' => '10:00',
+                ])
+                ->assertOk()
+                ->assertJsonPath('success', true);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 
     public function test_booking_selection_reaches_checkout_and_only_creates_records_when_payment_is_submitted(): void
     {

@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const serviciosData = JSON.parse(moduloReserva.dataset.especialistas || '{}');
     const successMessage = moduloReserva.dataset.success;
+    const fechaHoyServidor = moduloReserva.dataset.fechaHoy;
 
     if (successMessage && successMessage.trim() !== '' && Swal) {
         Swal.fire({
@@ -43,6 +44,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const contenedorEspecialistas = document.getElementById('contenedor-especialistas');
     const btnConfirmar     = document.getElementById('btn-confirmar');
     const form             = document.getElementById('form-reserva');
+
+    function obtenerAhoraCaracas() {
+        const partes = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(new Date());
+
+        const valor = Object.fromEntries(partes
+            .filter(parte => parte.type !== 'literal')
+            .map(parte => [parte.type, parte.value]));
+
+        return {
+            fecha: `${valor.year}-${valor.month}-${valor.day}`,
+            minutos: (parseInt(valor.hour, 10) % 24) * 60 + parseInt(valor.minute, 10),
+        };
+    }
+
+    function convertirHoraAMinutos(hora) {
+        const match = hora.match(/(\d+):(\d+)\s*(AM|PM)/);
+        if (!match) return null;
+
+        let horas = parseInt(match[1], 10);
+        if (match[3] === 'PM' && horas !== 12) horas += 12;
+        if (match[3] === 'AM' && horas === 12) horas = 0;
+
+        return horas * 60 + parseInt(match[2], 10);
+    }
 
     function renderCalendario() {
         if (!calendarioTitulo || !calendarioDias) return;
@@ -83,7 +116,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    btnPrevMes?.addEventListener('click', () => { mesActual--; if (mesActual < 0) { mesActual = 11; añoActual--; } renderCalendario(); });
+    btnPrevMes?.addEventListener('click', () => {
+    const mesAnterior = new Date(añoActual, mesActual - 1, 1);
+    const mesActualHoy = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    if (mesAnterior < mesActualHoy) return;
+    mesActual--;
+    if (mesActual < 0) { mesActual = 11; añoActual--; }
+    renderCalendario();
+    });
     btnNextMes?.addEventListener('click', () => { mesActual++; if (mesActual > 11) { mesActual = 0; añoActual++; } renderCalendario(); });
 
     function renderHoras() {
@@ -93,9 +133,20 @@ document.addEventListener('DOMContentLoaded', () => {
             listaHoras.innerHTML = '<p style="grid-column: span 2; text-align:center; color: var(--text-muted); font-size:0.85rem; padding: 1rem;">Selecciona una fecha primero</p>';
             return;
         }
+        const ahoraCaracas = obtenerAhoraCaracas();
+        const fechaSeleccionadaIso = `${fechaSeleccionada.año}-${String(fechaSeleccionada.mes + 1).padStart(2, '0')}-${String(fechaSeleccionada.dia).padStart(2, '0')}`;
+        const esHoy = fechaSeleccionadaIso === (fechaHoyServidor || ahoraCaracas.fecha);
         HORAS_DISPONIBLES.forEach(hora => {
             const btn = document.createElement('button');
             btn.type = 'button'; btn.className = 'hora-item'; btn.textContent = hora;
+            if (esHoy && convertirHoraAMinutos(hora) <= ahoraCaracas.minutos) {
+                btn.disabled = true;
+                btn.classList.add('pasado');
+                if (horaSeleccionada === hora) {
+                    horaSeleccionada = null;
+                    if (inputHora) inputHora.value = '';
+                }
+            }
             if (horaSeleccionada === hora) btn.classList.add('seleccionada');
             btn.addEventListener('click', () => { 
                 horaSeleccionada = hora; 
