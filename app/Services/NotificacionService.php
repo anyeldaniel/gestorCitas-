@@ -144,6 +144,26 @@ class NotificacionService
         return $destinatarios;
     }
 
+    public static function reembolsoDefinido(Pago $pago): void
+    {
+        $pago->loadMissing('cita.cliente');
+        $cliente = $pago->cita?->cliente;
+
+        if (!$cliente) {
+            return;
+        }
+
+        $monto = number_format((float) $pago->monto_reembolso, 2);
+
+        self::crearPara(
+            collect([$cliente]),
+            'reembolso_completado',
+            'Reembolso definido',
+            "Se ha definido un reembolso de \${$monto} para tu cita. Pronto se procesará.",
+            ['cita_id' => $pago->cita_id, 'pago_id' => $pago->id, 'monto_reembolso' => $pago->monto_reembolso]
+        );
+    }
+
     public static function reembolsoCompletado(Pago $pago): void
     {
         $pago->loadMissing('cita.cliente');
@@ -421,17 +441,36 @@ class NotificacionService
 
     /* ============ Sistema / Negocio ============ */
 
-    public static function nuevaResena(User $cliente, ?string $servicio = null, int $estrellas = 5): void
+    /**
+     * Nueva reseña → admin + recepción + terapeuta (si se pasa la cita).
+     *
+     * Firma compatible con la anterior:
+     *   nuevaResena($cliente, $servicio, $estrellas)
+     *   nuevaResena($cliente, $servicio, $estrellas, $cita)  ← incluye terapeuta
+     */
+    public static function nuevaResena(User $cliente, ?string $servicio = null, int $estrellas = 5, ?Cita $cita = null): void
     {
-        $nombre = strip_tags($cliente->nombre ?? 'un cliente');
+        $nombre  = strip_tags($cliente->nombre ?? 'un cliente');
         $detalle = $servicio ? " sobre {$servicio}" : '';
 
+        $destinatarios = self::adminsYRecepcion();
+
+        if ($cita && $cita->trabajador) {
+            $destinatarios = $destinatarios->push($cita->trabajador);
+        }
+
+        $destinatarios = $destinatarios->filter()->unique('id')->values();
+
         self::crearPara(
-            self::adminsYRecepcion(),
+            $destinatarios,
             'nueva_resena',
             'Nueva reseña recibida',
             "{$nombre} dejó una reseña de {$estrellas}★{$detalle}.",
-            ['cliente_id' => $cliente->id, 'estrellas' => $estrellas]
+            [
+                'cliente_id' => $cliente->id,
+                'estrellas'  => $estrellas,
+                'cita_id'    => $cita?->id,
+            ]
         );
     }
 

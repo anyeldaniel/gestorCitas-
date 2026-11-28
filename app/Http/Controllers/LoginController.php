@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Http\Requests\RegisterUserRequest;
 use App\Models\User;
 use App\Mail\CuentaCreada;
+use App\Services\NotificacionService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -57,6 +58,14 @@ class LoginController extends Controller
             'contraseña' => $validatedData['password'], // Se encripta en el modelo por el cast.
             'rol' => 'cliente',
         ]);
+
+        // ✅ NOTIFICACIONES (campanita interna + push)
+        try {
+            NotificacionService::bienvenida($usuario);
+            $usuario->notify(new \App\Notifications\BienvenidaNotification());
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         try {
             Mail::to($usuario->correo)->send(new CuentaCreada($usuario));

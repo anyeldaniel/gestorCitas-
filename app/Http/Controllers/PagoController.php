@@ -34,11 +34,10 @@ class PagoController extends Controller
     {
         abort_unless(in_array(auth()->user()->rol, ['admin', 'recepcion']), 403);
 
-        // CORRECCIÓN: Agregamos 'cita.trabajador' a las relaciones cargadas
         $pagos = Pago::with([
             'cita.cliente', 
             'cita.servicio', 
-            'cita.trabajador', // <-- AGREGA ESTO
+            'cita.trabajador',
             'cita.pagos'
         ])
         ->orderByDesc('created_at')
@@ -114,6 +113,32 @@ class PagoController extends Controller
         // El correo sale después de guardar los cambios, para avisar que la cita ya quedó confirmada.
         Mail::to($citaConfirmada->cliente->correo)->send(new CitaConfirmada($citaConfirmada));
 
+        // ✅ NOTIFICACIONES (campanita + push)
+        try {
+            $pagoAprobado = $citaConfirmada->pagos()
+                ->where('estado_pago', 'aprobado')
+                ->latest()
+                ->first();
+
+            NotificacionService::citaConfirmada($citaConfirmada);
+
+            if ($pagoAprobado) {
+                NotificacionService::pagoAprobado($pagoAprobado);
+
+                // Push al cliente
+                $citaConfirmada->cliente?->notify(
+                    new \App\Notifications\PagoAprobadoNotification($pagoAprobado)
+                );
+
+                // Push a admin + recepción
+                foreach (User::whereIn('rol', ['admin', 'recepcion'])->get() as $staff) {
+                    $staff->notify(new \App\Notifications\PagoAprobadoNotification($pagoAprobado));
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return back()->with('success', 'Pago aprobado y cita confirmada exitosamente.');
     }
 
@@ -145,6 +170,21 @@ class PagoController extends Controller
             try {
                 $cita->cliente?->notify(new CitaCanceladaNotification($cita));
             } catch (\Exception $e) {
+                report($e);
+            }
+
+            // ✅ NOTIFICACIÓN DE PAGO RECHAZADO
+            try {
+                $pagoRechazado = $cita->pagos()->latest()->first();
+
+                if ($pagoRechazado) {
+                    NotificacionService::pagoRechazado($pagoRechazado, $data['motivo']);
+
+                    $cita->cliente?->notify(
+                        new \App\Notifications\PagoRechazadoNotification($pagoRechazado, $data['motivo'])
+                    );
+                }
+            } catch (\Throwable $e) {
                 report($e);
             }
         }
@@ -196,6 +236,13 @@ class PagoController extends Controller
         });
 
         Mail::to($pago->cita->cliente->correo)->send(new ReembolsoDefinido($pago));
+
+        // ✅ NOTIFICACIÓN INTERNA
+        try {
+            NotificacionService::reembolsoDefinido($pago);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'ok' => true,
@@ -315,12 +362,6 @@ class PagoController extends Controller
                 'telefono' => 'required|string',
                 'token'    => 'required|digits:6',
             ]);
-
-
-        
-
-
-
         } elseif ($data['metodo_pago'] === 'transferencia') {
             $request->validate(['referencia' => 'required|string|min:4']);
         }
@@ -422,8 +463,20 @@ class PagoController extends Controller
 
         session()->forget('reserva_pendiente');
 
+        // ✅ NOTIFICACIONES (campanita)
         try {
             NotificacionService::citaNueva($cita);
+            NotificacionService::citaPendienteConfirmacion($cita);
+
+            $pago = $cita->pagos()->latest()->first();
+            if ($pago) {
+                NotificacionService::pagoPendienteVerificar($pago);
+
+                // Push a admin + recepción
+                foreach (User::whereIn('rol', ['admin', 'recepcion'])->get() as $staff) {
+                    $staff->notify(new \App\Notifications\PagoRegistradoNotification($pago));
+                }
+            }
         } catch (\Throwable $exception) {
             report($exception);
         }
@@ -491,6 +544,4 @@ class PagoController extends Controller
 
         return $this->procesarPago($request);
     }
-
-   
 }
