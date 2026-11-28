@@ -44,40 +44,15 @@
     $descripcionServicio = $proximaCita->servicio->descripcion ?? 'Un ritual exclusivo diseñado para renovar tu energía y devolverte el equilibrio.';
     
     $tipBienestar = '“Respira profundo. Antes de tu sesión, llega unos minutos antes para disfrutar de nuestra infusión de hierbas.”';
-    $tipsPreparacion = [
-        'Llega 10 minutos antes para recibir con calma.',
-        'Evita usar perfumes fuertes el día de tu sesión.',
-        'Hidrátate bien antes de tu ritual.'
-    ];
 
     if (str_contains($nombreServicio, 'manicura') || str_contains($nombreServicio, 'uñas')) {
         $tipBienestar = '“El detalle está en tus manos. Nos encanta recibirte con las uñas limpias y sin crema para que tu esmalte dure mucho más.”';
-        $tipsPreparacion = [
-            'Ven sin crema en las manos para mejor adherencia.',
-            'Avísanos si tienes algún corte o uña encarnada.',
-            'Trae tu color favorito si lo tienes en casa.'
-        ];
     } elseif (str_contains($nombreServicio, 'peeling') || str_contains($nombreServicio, 'quimico')) {
         $tipBienestar = '“Tu piel respira mejor cuando está libre de impurezas. Evita exfoliarte o usar ácidos 24 horas antes de tu cita.”';
-        $tipsPreparacion = [
-            'Evita exfoliarte el rostro 24 horas antes.',
-            'Ven sin maquillaje para optimizar el tiempo.',
-            'Informa sobre cualquier alergia o sensibilidad.'
-        ];
     } elseif (str_contains($nombreServicio, 'masaje') || str_contains($nombreServicio, 'descontracturante')) {
         $tipBienestar = '“El silencio es parte del ritual. Te invitamos a desconectar tu teléfono al ingresar a la cabina.”';
-        $tipsPreparacion = [
-            'No ingieras comidas pesadas 1 hora antes.',
-            'Llega con tiempo para ducharte si lo deseas.',
-            'Comunica al especialista tu nivel de presión preferido.'
-        ];
     } elseif (str_contains($nombreServicio, 'anticelulitico') || str_contains($nombreServicio, 'anticelulítica')) {
         $tipBienestar = '“La constancia es clave. Hidratarse abundantemente después del tratamiento ayuda a eliminar toxinas.”';
-        $tipsPreparacion = [
-            'Ven con ropa cómoda que permita el acceso a la zona.',
-            'Evita cremas corporales el día de la sesión.',
-            'Bebe agua antes y después del tratamiento.'
-        ];
     }
 @endphp
 
@@ -242,19 +217,24 @@
                             <span class="tip-author">— Equipo The Beauty Room</span>
                         </article>
 
-                        <article class="card-prepara-visita">
-                            <header class="prepara-header">
-                                <h4>Antes de venir</h4>
-                                <span>PREPARA TU VISITA</span>
-                            </header>
-                            <p class="prepara-desc">Pequeños detalles para que tu experiencia sea perfecta.</p>
-                            <div class="checklist">
-                                @foreach($tipsPreparacion as $index => $tip)
-                                    <div class="check-item">
-                                        <input type="checkbox" id="prep-{{ $cita->id }}-{{ $index }}" class="prep-checkbox">
-                                        <label for="prep-{{ $cita->id }}-{{ $index }}">{{ $tip }}</label>
-                                    </div>
-                                @endforeach
+                        <article class="card-prepara-visita" style="text-align: center; padding: 2.5rem 1.5rem; display: flex; flex-direction: column; justify-content: center; align-items: center; background-color: transparent; border: 1px solid #e8e2dd; border-radius: 12px;">
+                            
+                            <!-- Título con el mismo tamaño y tipo de letra que el Tip de bienestar -->
+                            <h3 class="tip-title" style="margin-bottom: 1rem;">Tu momento comienza aquí</h3>
+                            
+                            <!-- Texto con el mismo tamaño y tipo de letra que el Tip de bienestar -->
+                            <p class="tip-text" style="margin-bottom: 1.5rem;">
+                                Te esperamos con todo listo para consentirte. Solo trae tu mejor actitud, nosotros nos encargamos del resto.
+                            </p>
+
+                            <!-- Decoración con SVGs (Diamantes) -->
+                            <div style="display: flex; gap: 0.5rem; justify-content: center; align-items: center; color: #8b5e3c;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 3h12l4 6-10 13L2 9z"></path>
+                                </svg>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 3h12l4 6-10 13L2 9z"></path>
+                                </svg>
                             </div>
                         </article>
                     </aside>
