@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cita;
 use App\Models\Resena;
+use App\Services\NotificacionService;
 use Illuminate\Http\Request;
 
 class ResenaController extends Controller
@@ -46,6 +47,29 @@ class ResenaController extends Controller
             'puntuacion'   => $request->puntuacion,
             'comentario'   => $comentario === null ? null : strip_tags($comentario),
         ]);
+
+        // ✅ NOTIFICACIONES (campanita: admin + recepción + terapeuta)
+        try {
+            $cita->loadMissing(['cliente', 'servicio', 'trabajador']);
+
+            NotificacionService::nuevaResena(
+                auth()->user(),
+                $cita->servicio->nombre_servicio ?? null,
+                (int) $request->puntuacion,
+                $cita
+            );
+
+            // Push al terapeuta
+            if ($cita->trabajador) {
+                $cita->trabajador->notify(new \App\Notifications\NuevaResenaNotification(
+                    auth()->user()->nombre,
+                    $cita->servicio->nombre_servicio ?? null,
+                    (int) $request->puntuacion
+                ));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return back()->with('success', '¡Gracias por tu calificación!');
     }

@@ -54,7 +54,7 @@
                     </div>
                 </header>
                 
-                <!-- LISTADO DE SERVICIOS (NUEVO) -->
+                <!-- LISTADO DE SERVICIOS -->
                 <div class="service-title-list">
                     @if($servicios->count() > 1)
                         @foreach($servicios as $s)
@@ -81,7 +81,6 @@
                         </div>
                         <div class="meta-text">
                             <small>Especialista{{ $especialistas->count() > 1 ? 's' : '' }}</small>
-                            <!-- LISTADO DE ESPECIALISTAS (NUEVO) -->
                             @if($especialistas->count() > 1)
                                 <ul class="especialistas-lista" style="margin: 0; padding-left: 1rem; font-size: 0.9em; color: #555; line-height: 1.4;">
                                     @foreach($especialistas as $esp)
@@ -146,7 +145,11 @@
                         </div>
                         <div class="alert-text">
                             <strong>Reporta tu pago móvil</strong>
-                            <p>Realiza el pago a través del <strong>0416-000-0000</strong> y el <strong>V-12.345.678</strong> y completa los datos.</p>
+                            <p>
+                                Realiza el pago al <strong>Banco de Venezuela</strong> a través del
+                                <strong>0412-369-1316</strong> y el <strong>V-29.910.729</strong>
+                                y completa los datos.
+                            </p>
                         </div>
                     </div>
 
@@ -174,7 +177,24 @@
 
                     <!-- CAMPOS TRANSFERENCIA (OCULTOS) -->
                     <div id="campos_transferencia" class="form-fields-grid hidden">
+                        
+                        <!-- DATOS BANCARIOS DE DESTINO CON EL MISMO ESTILO QUE PAGO MÓVIL -->
                         <div class="form-group" style="grid-column: 1 / -1;">
+                            <div class="alert-box" role="note" style="margin-bottom: 0;">
+                                <div class="alert-icon">
+                                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11"/></svg>
+                                </div>
+                                <div class="alert-text">
+                                    <strong>Datos para la transferencia</strong>
+                                    <p style="margin-top: 8px;">
+                                        Realiza la transferencia al <strong>Banco de Venezuela (0102)</strong> a la cuenta <strong>VES</strong> número <strong>01020128400000570556</strong>, a nombre de <strong>Yennifer Valentina Pérez Uvieda</strong> con cédula <strong>V-29.910.729</strong> y completa los datos.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- REFERENCIA DE LA TRANSACCIÓN -->
+                        <div class="form-group" style="grid-column: 1 / -1; margin-top: 15px;">
                             <label for="referencia">Número de referencia</label>
                             <input type="text" name="referencia" id="referencia" class="form-control" placeholder="Últimos 6 dígitos de la transacción">
                         </div>
@@ -191,7 +211,7 @@
             <aside class="checkout-sidebar">
                 
                 <header class="sidebar-header">
-                    <span class="sidebar-kicker">Resumen de pago</span>
+                    <span class="sidebar-kicker">Resumen de Pago</span>
                     <div class="sidebar-sello">
                         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                         USD
@@ -199,7 +219,6 @@
                 </header>
 
                 <div class="sidebar-resumen-servicio">
-                    <!-- LISTADO DE SERVICIOS EN EL SIDEBAR (NUEVO) -->
                     @if($servicios->count() > 1)
                         <ul class="sidebar-servicios-lista">
                             @foreach($servicios as $s)

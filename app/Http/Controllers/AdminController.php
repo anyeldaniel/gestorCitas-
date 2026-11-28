@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Models\Cita;    
-use App\Models\Servicio; 
+use App\Models\Cita;
+use App\Models\Servicio;
+use App\Services\NotificacionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -63,7 +64,6 @@ class AdminController extends Controller
             [$fechaInicio, $fechaFin] = [$fechaFin, $fechaInicio];
         }
 
-        // Evita rangos absurdos que cuelguen el bucle de semanas (máximo 1 año)
         if (\Carbon\Carbon::parse($fechaInicio)->diffInDays(\Carbon\Carbon::parse($fechaFin)) > 366) {
             return response()->json(['error' => 'El rango máximo para reportes es de 1 año.'], 422);
         }
@@ -165,7 +165,14 @@ class AdminController extends Controller
             }
         }
 
-        // ✅ REDIRECCIÓN CONDICIONAL
+        // 🆕 NOTIFICACIONES
+        try {
+            NotificacionService::bienvenida($trabajador);
+            $trabajador->notify(new \App\Notifications\BienvenidaNotification());
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $origen = $request->input('origen', 'dashboard');
         if ($origen === 'terapeutas') {
             return redirect()->route('terapeutas.index')->with('success', 'Especialista registrado exitosamente.');
@@ -201,13 +208,22 @@ class AdminController extends Controller
             'telefono.unique' => 'Este número de teléfono ya está registrado.',
         ]);
 
-        User::create([
+        // 🆕 Guardamos en variable para poder notificar
+        $recepcionista = User::create([
             'nombre'     => $validatedData['nombre'],
             'correo'     => $validatedData['email'],
             'telefono'   => $validatedData['telefono'],
             'contraseña' => Hash::make($validatedData['password']),
             'rol'        => 'recepcion',
         ]);
+
+        // 🆕 NOTIFICACIONES
+        try {
+            NotificacionService::bienvenida($recepcionista);
+            $recepcionista->notify(new \App\Notifications\BienvenidaNotification());
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('admin.dashboard')->with('success', 'Recepcionista registrado exitosamente.');
     }
@@ -224,6 +240,21 @@ class AdminController extends Controller
 
         if (!in_array($usuario->rol, ['trabajador', 'recepcion'], true)) {
             return back()->with('error', 'Solo se pueden eliminar cuentas de trabajadores o recepcionistas desde este panel.');
+        }
+
+        // 🆕 Aviso ANTES de eliminar (después ya no existe el registro)
+        try {
+            $usuario->notify(new \App\Notifications\AvisoSistemaNotification(
+                'Cuenta eliminada',
+                'Tu cuenta fue eliminada del sistema. Contacta a administración si fue un error.'
+            ));
+            NotificacionService::avisoSistema(
+                'Cuenta eliminada',
+                "La cuenta de {$usuario->nombre} ({$usuario->rol}) fue eliminada.",
+                ['admin']
+            );
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         if ($usuario->foto && Storage::disk('public')->exists($usuario->foto)) {
@@ -271,7 +302,11 @@ class AdminController extends Controller
             $datosActualizar['foto'] = $request->file('foto')->store('terapeutas', 'public');
         }
 
-        if ($request->filled('password')) $datosActualizar['contraseña'] = Hash::make($validatedData['password']);
+        $passwordCambiada = false;
+        if ($request->filled('password')) {
+            $datosActualizar['contraseña'] = Hash::make($validatedData['password']);
+            $passwordCambiada = true;
+        }
         $trabajador->update($datosActualizar);
 
         if ($request->has('especialidades')) {
@@ -289,7 +324,14 @@ class AdminController extends Controller
             }
         }
 
-        // ✅ REDIRECCIÓN CONDICIONAL
+        // 🆕 Si le cambiaron la contraseña desde admin, avisamos
+        if ($passwordCambiada) {
+            try {
+                NotificacionService::passwordCambiada($trabajador);
+                $trabajador->notify(new \App\Notifications\PasswordCambiadaNotification());
+            } catch (\Throwable $e) { report($e); }
+        }
+
         $origen = $request->input('origen', 'dashboard');
         if ($origen === 'terapeutas') {
             return redirect()->route('terapeutas.index')->with('success', 'Especialista actualizado con éxito.');
@@ -322,8 +364,19 @@ class AdminController extends Controller
             'telefono' => $validatedData['telefono'],
         ];
 
-        if ($request->filled('password')) $datosActualizar['contraseña'] = Hash::make($validatedData['password']);
+        $passwordCambiada = false;
+        if ($request->filled('password')) {
+            $datosActualizar['contraseña'] = Hash::make($validatedData['password']);
+            $passwordCambiada = true;
+        }
         $recepcionista->update($datosActualizar);
+
+        if ($passwordCambiada) {
+            try {
+                NotificacionService::passwordCambiada($recepcionista);
+                $recepcionista->notify(new \App\Notifications\PasswordCambiadaNotification());
+            } catch (\Throwable $e) { report($e); }
+        }
 
         return redirect()->route('admin.dashboard')->with('success', 'Recepcionista actualizado con éxito.');
     }
