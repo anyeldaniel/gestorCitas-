@@ -38,10 +38,12 @@ class AgendaController extends Controller
     private function topTerapeutas()
     {
         return User::where('rol', 'trabajador')
+            ->whereHas('citasComoTrabajador', function ($q) {
+                $q->where('estado', 'completada');
+            })
             ->withCount(['citasComoTrabajador as citas_completadas' => function ($q) {
                 $q->where('estado', 'completada');
             }])
-            ->having('citas_completadas', '>', 0)
             ->orderByDesc('citas_completadas')
             ->orderBy('nombre')
             ->limit(5)
@@ -89,11 +91,22 @@ class AgendaController extends Controller
             ];
         }
 
+        // whereHas usa EXISTS y mantiene una sola fila por cita aunque el
+        // trabajador tenga asignados varios servicios dentro de ella.
+        $filtrarPorTrabajador = static function ($query, int $trabajadorId): void {
+            $query->where(function ($query) use ($trabajadorId) {
+                $query->where('trabajador_id', $trabajadorId)
+                    ->orWhereHas('servicios', function ($servicios) use ($trabajadorId) {
+                        $servicios->where('cita_servicio.trabajador_id', $trabajadorId);
+                    });
+            });
+        };
+
         // Query base.
-        $base = Cita::with(['cliente', 'trabajador', 'servicio', 'pagos']);
+        $base = Cita::with(['cliente', 'trabajador', 'servicio', 'pagos', 'servicios']);
 
         if ($user->rol === 'trabajador') {
-            $base->where('trabajador_id', $user->id);
+            $filtrarPorTrabajador($base, (int) $user->id);
         }
 
         // Filtro por fecha.
@@ -104,13 +117,14 @@ class AgendaController extends Controller
             $busqueda = trim($request->search);
             $query->where(function ($q) use ($busqueda) {
                 $q->whereHas('cliente', fn($qq) => $qq->where('nombre', 'like', "%{$busqueda}%"))
-                  ->orWhereHas('servicio', fn($qq) => $qq->where('nombre_servicio', 'like', "%{$busqueda}%"));
+                  ->orWhereHas('servicio', fn($qq) => $qq->where('nombre_servicio', 'like', "%{$busqueda}%"))
+                  ->orWhereHas('servicios', fn($qq) => $qq->where('nombre_servicio', 'like', "%{$busqueda}%"));
             });
         }
 
         // Filtro por terapeuta (solo admin/recepción).
         if (in_array($user->rol, ['admin', 'recepcion']) && $request->filled('terapeuta_id')) {
-            $query->where('trabajador_id', $request->terapeuta_id);
+            $filtrarPorTrabajador($query, (int) $request->terapeuta_id);
         }
 
         // Filtro por estado.
@@ -119,6 +133,14 @@ class AgendaController extends Controller
         }
 
         $citas = $query->orderBy('hora')->get();
+        $idsTrabajadoresDeServicios = $citas->flatMap(function (Cita $cita) {
+            return $cita->servicios
+                ->pluck('pivot.trabajador_id')
+                ->push($cita->trabajador_id);
+        })->filter()->unique()->values();
+        $trabajadoresServicios = User::whereIn('id', $idsTrabajadoresDeServicios)
+            ->get(['id', 'nombre'])
+            ->keyBy('id');
 
         // Conteo de citas por día de la semana.
         $conteoSemana = [];
@@ -142,7 +164,9 @@ class AgendaController extends Controller
         // Tiempo total reservado (sin contar canceladas).
         $minutosReservados = $citas
             ->where('estado', '!=', 'cancelada')
-            ->sum(fn($c) => (int) ($c->servicio->duracion_minutos ?? 0));
+            ->sum(fn ($cita) => $cita
+                ->serviciosParaTrabajador($user->rol === 'trabajador' ? (int) $user->id : null)
+                ->sum(fn ($servicio) => (int) ($servicio->duracion_minutos ?? 0)));
 
         $terapeutas    = $this->terapeutasDisponibles($user);
         $topTerapeutas = $this->topTerapeutas();
@@ -156,6 +180,7 @@ class AgendaController extends Controller
             'semanaDias',
             'conteoSemana',
             'citas',
+            'trabajadoresServicios',
             'stats',
             'minutosReservados',
             'terapeutas',
@@ -290,7 +315,7 @@ class AgendaController extends Controller
         // Verificar también la tabla pivote cita_servicio
         // (para multi-servicio, el trabajador puede no ser el $cita->trabajador_id principal)
         $esTrabajadorDeLaCita = $user->rol === 'trabajador' && (
-            $cita->trabajador_id === $user->id ||
+            (int) $cita->trabajador_id === (int) $user->id ||
             $cita->servicios()
                 ->wherePivot('trabajador_id', $user->id)
                 ->exists()

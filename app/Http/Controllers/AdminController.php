@@ -34,8 +34,28 @@ class AdminController extends Controller
         }
 
         $recepcionistas = User::where('rol', 'recepcion')->get();
-        $totalCitas = Cita::whereMonth('fecha', $mesActual)->whereYear('fecha', $anioActual)->where('estado', '!=', 'cancelada')->count();
-        $ingresosEstimados = 0.00;
+        $citasDelMes = Cita::whereMonth('fecha', $mesActual)
+            ->whereYear('fecha', $anioActual)
+            ->where('estado', '!=', 'cancelada');
+
+        $totalCitas = (clone $citasDelMes)->count();
+        $ingresosEstimados = (clone $citasDelMes)
+            ->with(['servicio:id,precio', 'servicios:id,precio'])
+            ->get(['id', 'servicio_id', 'monto_total'])
+            ->sum(function (Cita $cita): float {
+                $montoGuardado = (float) $cita->monto_total;
+
+                if ($montoGuardado > 0) {
+                    return $montoGuardado;
+                }
+
+                $servicios = $cita->servicios;
+                if ($cita->servicio && !$servicios->contains('id', (int) $cita->servicio_id)) {
+                    $servicios->push($cita->servicio);
+                }
+
+                return (float) $servicios->sum('precio');
+            });
 
         return view('admin.dashboard', compact('trabajadores', 'recepcionistas', 'totalCitas', 'ingresosEstimados'));
     }

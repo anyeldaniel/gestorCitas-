@@ -322,7 +322,7 @@
                         <span class="filter-label">
                             <i data-lucide="filter" aria-hidden="true"></i> Estado
                         </span>
-                        <select name="estado">
+                        <select name="estado" class="filter-select-estado">
                             <option value="">Todos los estados</option>
                             @foreach(['pendiente', 'confirmada', 'en curso', 'completada', 'cancelada'] as $e)
                                 <option value="{{ $e }}" @selected(request('estado') === $e)>{{ ucfirst($e) }}</option>
@@ -372,6 +372,22 @@
                                     'en curso' => ['completada'],
                                     default => [],
                                 };
+                                $serviciosVisibles = $cita->serviciosParaTrabajador(
+                                    $esTrabajador ? (int) $user->id : null
+                                );
+                                $serviciosDeCita = $cita->serviciosParaTrabajador();
+                                $trabajadoresPorServicio = $serviciosDeCita->mapWithKeys(
+                                    function ($servicio) use ($cita, $trabajadoresServicios) {
+                                        $trabajadorId = $servicio->pivot->trabajador_id
+                                            ?? ((int) $servicio->id === (int) $cita->servicio_id ? $cita->trabajador_id : null);
+
+                                        return [$servicio->id => $trabajadoresServicios->get($trabajadorId)];
+                                    }
+                                );
+                                $trabajadoresDeCita = $trabajadoresPorServicio
+                                    ->filter()
+                                    ->unique('id')
+                                    ->values();
                             @endphp
                             <li class="tarjeta-cita {{ $cita->claseEstado() }}" data-cita-id="{{ $cita->id }}">
                                 
@@ -379,9 +395,6 @@
                                     <time datetime="{{ \Carbon\Carbon::parse($cita->fecha->toDateString() . ' ' . $cita->hora)->toIso8601String() }}">
                                         <strong>{{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }}</strong>
                                     </time>
-                                    @if($cita->horaFin())
-                                        <small class="cita-hora-fin">{{ $cita->horaFin() }}</small>
-                                    @endif
                                 </div>
 
                                 <div class="cita-cliente">
@@ -398,13 +411,22 @@
                                 </div>
 
                                 <div class="cita-servicio">
-                                    <span class="etiqueta-mini">Servicio</span>
-                                    <strong class="cita-servicio-nombre" title="{{ $cita->servicio->nombre_servicio ?? 'Servicio no disponible' }}">
-                                     {{ $cita->servicio->nombre_servicio ?? 'Servicio no disponible' }}
-                                    </strong>
-                                    <small class="cita-servicio-duracion">
-                                        <i data-lucide="clock" aria-hidden="true"></i> {{ $cita->servicio->duracion_minutos ?? '—' }} min
-                                    </small>
+                                    <span class="etiqueta-mini">Servicios</span>
+                                    <ul class="cita-servicios-resumen">
+                                        @forelse($serviciosVisibles as $servicio)
+                                            <li class="cita-servicio-resumen">
+                                                <strong class="cita-servicio-nombre" title="{{ $servicio->nombre_servicio }}">
+                                                    {{ $servicio->nombre_servicio }}
+                                                </strong>
+                                                <span class="cita-servicio-duracion">
+                                                    {{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }}
+                                                    · {{ $servicio->duracion_minutos ?? '—' }} min
+                                                </span>
+                                            </li>
+                                        @empty
+                                            <li class="cita-servicio-nombre">Servicio no disponible</li>
+                                        @endforelse
+                                    </ul>
                                 </div>
 
                                 <div class="cita-estado">
@@ -440,7 +462,7 @@
                                                 data-puede-definir-reembolso="{{ $puedeGestionar ? '1' : '0' }}"
                                                 data-pagos-aprobados='@json($pagosAprobados)'
                                                 data-cliente="{{ $cita->cliente->nombre ?? 'Cliente' }}"
-                                                data-servicio="{{ $cita->servicio->nombre_servicio ?? 'Servicio' }}"
+                                                data-servicio="{{ $serviciosVisibles->pluck('nombre_servicio')->join(', ') ?: 'Servicio' }}"
                                                 data-fecha="{{ \Carbon\Carbon::parse($cita->fecha)->locale('es')->translatedFormat('d \d\e F') }}"
                                                 data-hora="{{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }}">
                                             <span>Declinar cita</span>
@@ -468,10 +490,17 @@
                                     @endif
 
                                     <div class="detalles-grid">
-                                        <div class="detalle-item">
-                                            <span class="etiqueta-mini">Especialista asignado</span>
-                                         <strong>{{ $cita->trabajador->nombre ?? 'Por asignar' }}</strong>
-
+                                        <div class="detalle-item detalle-trabajadores">
+                                            <span class="etiqueta-mini">
+                                                {{ $trabajadoresDeCita->count() === 1 ? 'Trabajador' : 'Trabajadores' }}
+                                            </span>
+                                            <ul class="detalle-trabajadores-lista">
+                                                @forelse($trabajadoresDeCita as $trabajador)
+                                                    <li>{{ $trabajador->nombre }}</li>
+                                                @empty
+                                                    <li>Por asignar</li>
+                                                @endforelse
+                                            </ul>
                                         </div>
                                         
                                         <div class="detalle-item">
@@ -480,8 +509,26 @@
                                         </div>
 
                                         <div class="detalle-item">
-                                            <span class="etiqueta-mini">Horario</span>
-                                            <strong>{{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }} - {{ $cita->horaFin() ?? '—' }}</strong>
+                                            <span class="etiqueta-mini">Inicio de la cita</span>
+                                            <strong>{{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }}</strong>
+                                        </div>
+
+                                        <div class="detalle-item detalle-full">
+                                            <span class="etiqueta-mini">{{ $esTrabajador ? 'Servicios asignados a ti' : 'Servicios de la cita' }}</span>
+                                            <ul class="detalle-servicios-lista">
+                                                @forelse($serviciosVisibles as $servicio)
+                                                    <li>
+                                                        <strong>{{ $servicio->nombre_servicio }}</strong>
+                                                        <small>
+                                                            Inicio {{ \Carbon\Carbon::parse($cita->hora)->format('H:i') }}
+                                                            · {{ $servicio->duracion_minutos ?? '—' }} min
+                                                            · {{ $trabajadoresPorServicio->get($servicio->id)?->nombre ?? 'Trabajador sin asignar' }}
+                                                        </small>
+                                                    </li>
+                                                @empty
+                                                    <li><strong>Servicio no disponible</strong></li>
+                                                @endforelse
+                                            </ul>
                                         </div>
 
                                         @if($cita->cliente?->telefono)

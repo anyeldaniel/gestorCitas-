@@ -6,6 +6,16 @@ document.addEventListener('DOMContentLoaded', () => {
     selectorFechaAgenda?.addEventListener('change', () => {
         formularioFiltrosAgenda.requestSubmit();
     });
+
+    const selectoresFiltrosAgenda = formularioFiltrosAgenda?.querySelectorAll(
+        'select[name="terapeuta_id"], select[name="estado"]'
+    ) ?? [];
+
+    selectoresFiltrosAgenda.forEach(selector => {
+        selector.addEventListener('change', () => {
+            formularioFiltrosAgenda.requestSubmit();
+        });
+    });
     
     /* =========================================================
        1. LÓGICA PARA DESPLEGAR Y OCULTAR LOS DETALLES DE LA CITA

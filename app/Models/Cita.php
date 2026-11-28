@@ -81,6 +81,34 @@ class Cita extends Model
                     ->withPivot('trabajador_id');
     }
 
+    /**
+     * Servicios de la cita visibles para un trabajador, incluyendo el servicio
+     * principal de citas antiguas que todavía no tienen fila en cita_servicio.
+     */
+    public function serviciosParaTrabajador(?int $trabajadorId = null)
+    {
+        $servicios = $this->servicios;
+
+        if ($trabajadorId !== null) {
+            $servicios = $servicios->filter(
+                fn (Servicio $servicio) => (int) $servicio->pivot->trabajador_id === $trabajadorId
+            );
+        }
+
+        $esTrabajadorPrincipal = $trabajadorId === null
+            || (int) $this->trabajador_id === $trabajadorId;
+
+        if (
+            $esTrabajadorPrincipal
+            && $this->servicio
+            && !$servicios->contains('id', (int) $this->servicio_id)
+        ) {
+            $servicios->prepend($this->servicio);
+        }
+
+        return $servicios->unique('id')->values();
+    }
+
     /* ==========================================================
        HELPERS
        ========================================================== */
