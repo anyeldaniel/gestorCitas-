@@ -26,41 +26,73 @@ class NotificacionController extends Controller
                 'leida'   => !is_null($n->leida_at),
                 'hace'    => $n->created_at->diffForHumans(),
                 'url'     => $this->generarUrl($n, $user),
-                'rol'     => $user->rol, // 👈 Enviamos el rol al frontend
+                'rol'     => $user->rol,
             ]);
 
         return response()->json(['count' => $count, 'items' => $items]);
     }
 
-    
     private function generarUrl(Notificacion $n, $user): ?string
     {
         $fechaParametro = null;
-        
-        // Extraemos la fecha del mensaje (ej. "27 de noviembre") de forma segura
+
         if (!empty($n->mensaje) && preg_match('/(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/i', $n->mensaje, $matches)) {
-            $dia = str_pad($matches[1], 2, '0', STR_PAD_LEFT); // Asegura que el día tenga 2 dígitos (ej. 07)
+            $dia = str_pad($matches[1], 2, '0', STR_PAD_LEFT);
             $meses = [
-                'enero'=>'01', 'febrero'=>'02', 'marzo'=>'03', 'abril'=>'04', 'mayo'=>'05', 'junio'=>'06', 
+                'enero'=>'01', 'febrero'=>'02', 'marzo'=>'03', 'abril'=>'04', 'mayo'=>'05', 'junio'=>'06',
                 'julio'=>'07', 'agosto'=>'08', 'septiembre'=>'09', 'octubre'=>'10', 'noviembre'=>'11', 'diciembre'=>'12'
             ];
             $mes = $meses[strtolower($matches[2])] ?? null;
-            
+
             if ($mes) {
-                // Armamos la fecha en formato YYYY-MM-DD (Ej: 2026-11-27)
                 $fechaParametro = date('Y') . "-" . $mes . "-" . $dia;
             }
         }
 
         return match ($n->tipo) {
-            'cita_cancelada', 'cita_confirmada', 'cita_en_curso', 'cita_completada', 'cita_nueva' => 
-                $user->rol === 'cliente' 
-                    ? route('clientes.mis.reservas') 
-                    // Si encontramos fecha, se la pasamos a la agenda. Si no, va normal.
+            // Citas → cliente va a mis reservas; staff va a agenda
+            'cita_cancelada',
+            'cita_confirmada',
+            'cita_en_curso',
+            'cita_completada',
+            'cita_nueva',
+            'cita_reprogramada',
+            'cita_no_asistida',
+            'cita_pendiente_confirmacion',
+            'cita_asignada',
+            'recordatorio_cita' =>
+                $user->rol === 'cliente'
+                    ? route('clientes.mis.reservas')
                     : ($fechaParametro ? route('agenda', ['fecha' => $fechaParametro]) : route('agenda')),
-            
+
+            // Pagos
+            'pago_registrado',
+            'pago_pendiente_verificar',
+            'pago_aprobado',
+            'pago_rechazado' =>
+                $user->rol === 'cliente'
+                    ? route('clientes.mis.reservas')
+                    : route('pago.verificar'),
+
+            // Reembolsos
             'reembolso_por_definir' => route('pago.verificar'),
-            
+            'reembolso_completado'  => $user->rol === 'cliente'
+                ? route('clientes.mis.reservas')
+                : route('pago.verificar'),
+
+            // Cuenta
+            'bienvenida',
+            'password_cambiada',
+            'perfil_actualizado',
+            'cuenta_verificada' => url('/'),
+
+            // Sistema
+            'nueva_resena' => $user->rol === 'cliente'
+                ? route('catalogo')
+                : route('admin.reportes'),
+
+            'aviso_sistema' => url('/'),
+
             default => null,
         };
     }
