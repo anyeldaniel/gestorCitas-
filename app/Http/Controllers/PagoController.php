@@ -35,13 +35,26 @@ class PagoController extends Controller
         abort_unless(in_array(auth()->user()->rol, ['admin', 'recepcion']), 403);
 
         $pagos = Pago::with([
-            'cita.cliente', 
-            'cita.servicio', 
+            'cita.cliente',
+            'cita.servicio',
             'cita.trabajador',
-            'cita.pagos'
+            'cita.pagos',
+            'cita.servicios',
         ])
         ->orderByDesc('created_at')
         ->get();
+
+        $idsTrabajadoresDeServicios = $pagos->flatMap(function (Pago $pago) {
+            $cita = $pago->cita;
+
+            return $cita
+                ? $cita->servicios->pluck('pivot.trabajador_id')->push($cita->trabajador_id)
+                : [];
+        })->filter()->unique()->values();
+        $trabajadoresServicios = User::query()
+            ->whereIn('id', $idsTrabajadoresDeServicios)
+            ->get(['id', 'nombre'])
+            ->keyBy('id');
 
         $pagosAutorizados = $pagos
             ->where('estado_pago', 'aprobado')
@@ -50,7 +63,12 @@ class PagoController extends Controller
             ->filter(fn (Pago $pago) => $pago->created_at?->gte(Carbon::today()))
             ->count();
 
-        return view('compartidas.verificar-pago', compact('pagos', 'pagosAutorizados', 'aprobadosHoy'));
+        return view('compartidas.verificar-pago', compact(
+            'pagos',
+            'pagosAutorizados',
+            'aprobadosHoy',
+            'trabajadoresServicios',
+        ));
     }
 
     /**

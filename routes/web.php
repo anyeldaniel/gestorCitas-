@@ -27,6 +27,8 @@ Route::view('/Registro', 'auth.Registro')->name('registro.view');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
 Route::post('/registrado', [LoginController::class, 'RegistroController'])->middleware('throttle:5,1')->name('registro.create');
 
+Route::get('/logout', function () { return redirect('/login-view'); })->name('logout.get');
+
 Route::view('/olvide-contrasena', 'auth.password.request')->name('passwordRequest.view');
 Route::post('/olvide-contrasena', [PasswordController::class, 'VerifiCorreo'])->middleware('throttle:5,1')->name('password.email');
 
@@ -148,7 +150,7 @@ Route::middleware(['auth', 'role:admin,recepcion'])->group(function () {
         Route::post('/reembolso-completado/{id}', [PagoController::class, 'marcarReembolsado'])->name('recepcion.marcar.reembolsado');
     });
 
-    Route::get('/sala-espera', [SalaEsperaController::class, 'index'])->name('sala.espera');
+   
 });
 
 
@@ -157,6 +159,6 @@ Route::middleware(['auth', 'role:admin,recepcion'])->group(function () {
 // ==========================================
 // Ambos paneles bajo /especialista requieren una sesión de trabajador.
 Route::middleware(['auth', 'role:trabajador'])->prefix('especialista')->group(function () {
-    Route::get('/tablero', [EspecialistaController::class, 'tablero'])->name('especialista.tablero');
+   
     Route::get('/gestion-interna', [TerapeutaController::class, 'tablero'])->name('terapeuta.gestion-interna');
 });

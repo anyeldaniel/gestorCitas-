@@ -78,8 +78,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const modal = document.getElementById('modal-confirmacion');
     const modalKicker = document.getElementById('modal-kicker');
     const modalTitulo = document.getElementById('modal-titulo');
+    const modalSubtitulo = document.getElementById('modal-subtitulo');
     const modalMensaje = document.getElementById('modal-mensaje');
+    const modalMensajeNota = document.getElementById('modal-mensaje-nota');
+    const modalNotaInfo = document.getElementById('modal-nota-info');
     const modalTextarea = document.getElementById('motivo-rechazo');
+    const etiquetaMotivoRechazo = document.getElementById('etiqueta-motivo-rechazo');
     const modalCliente = document.getElementById('modal-pago-cliente');
     const modalDetalle = document.getElementById('modal-pago-detalle');
     const modalMonto = document.getElementById('modal-pago-monto');
@@ -203,6 +207,8 @@ if (tabs.length) {
             modalTextarea.value = '';
             modalTextarea.required = false;
         }
+        etiquetaMotivoRechazo?.classList.add('hidden');
+        modalNotaInfo?.classList.remove('modal-nota-info--rechazo');
         camposReembolso.classList.add('hidden');
         listaReembolsos.replaceChildren();
         campoMontoReembolso.classList.add('hidden');
@@ -212,17 +218,23 @@ if (tabs.length) {
         if (accionActual === 'autorizar') {
             if (modalKicker) modalKicker.textContent = 'CONFIRMAR TRANSACCIÓN';
             modalTitulo.textContent = '¿Quieres autorizar pago?';
+            if (modalSubtitulo) modalSubtitulo.textContent = 'Revisa los datos antes de confirmar. Esta acción dejará la reserva aprobada.';
             modalMensaje.textContent = 'La reserva del cliente quedará confirmada al aprobar este pago.';
+            if (modalMensajeNota) modalMensajeNota.textContent = `La reserva de ${modalCliente?.textContent.trim() || 'Cliente'} quedará confirmada al aprobar el pago.`;
             btnConfirmar.textContent = 'Autorizar pago';
             btnConfirmar.className = 'btn-confirmar-accion btn-accion-autorizar';
         } else if (accionActual === 'rechazar') {
             if (modalKicker) modalKicker.textContent = 'GESTIONAR PAGO';
             modalTitulo.textContent = '¿Quieres rechazar pago?';
+            if (modalSubtitulo) modalSubtitulo.textContent = 'Revisa los datos antes de confirmar. Esta acción rechazará el pago y cancelará la reserva.';
             modalMensaje.textContent = 'El pago será rechazado y la cita se cancelará. Escribe el motivo.';
+            if (modalMensajeNota) modalMensajeNota.textContent = `La reserva de ${modalCliente?.textContent.trim() || 'Cliente'} será cancelada al rechazar este pago.`;
+            modalNotaInfo?.classList.add('modal-nota-info--rechazo');
             btnConfirmar.textContent = 'Rechazar pago';
             btnConfirmar.className = 'btn-confirmar-accion btn-accion-rechazar';
 
             modalTextarea.classList.remove('hidden');
+            etiquetaMotivoRechazo?.classList.remove('hidden');
             modalTextarea.required = true;
             pagosAprobadosActuales = JSON.parse(filaActual.dataset.pagosAprobados || '[]');
             if (pagosAprobadosActuales.length) {
@@ -408,16 +420,18 @@ if (tabs.length) {
                 const monto = this.dataset.monto;
                 const fecha = this.dataset.fecha;
                 const estado = this.dataset.estado;
-                const servicio = this.dataset.servicio;
-                const duracion = this.dataset.duracion;
+                const servicios = JSON.parse(this.dataset.servicios || '[]');
+                const especialistas = JSON.parse(this.dataset.especialistas || '[]');
+                const duracionTotal = this.dataset.duracionTotal;
                 const fechaCita = this.dataset.fechaCita;
                 const horario = this.dataset.horario;
-                const especialista = this.dataset.especialista;
+                const estadoCita = this.dataset.citaEstado;
+                const motivoRechazo = this.dataset.motivoRechazo;
                 const contacto = this.dataset.contacto;
 
                 // Rellenamos el HTML del modal de detalle
                 document.getElementById('detalle-titulo').textContent = `Cita de ${cliente}`;
-                document.getElementById('detalle-fecha').textContent = fecha;
+                document.getElementById('detalle-fecha').textContent = `· ${fecha}`;
                 document.getElementById('detalle-monto').textContent = monto;
                 
                 // Método y banco (concatenamos si hay banco)
@@ -427,12 +441,42 @@ if (tabs.length) {
                 document.getElementById('detalle-resultado').textContent = estado;
 
                 // Detalles de la cita
-                document.getElementById('detalle-servicio').textContent = servicio;
-                document.getElementById('detalle-duracion').textContent = duracion;
+                const listaServicios = document.getElementById('detalle-servicio');
+                listaServicios.replaceChildren();
+                servicios.forEach(servicio => {
+                    const item = document.createElement('li');
+                    const nombre = document.createElement('strong');
+                    const detalle = document.createElement('small');
+                    nombre.textContent = servicio.nombre;
+                    detalle.textContent = `${servicio.duracion} min · ${servicio.especialista}`;
+                    item.append(nombre, detalle);
+                    listaServicios.appendChild(item);
+                });
+                document.getElementById('detalle-duracion').textContent = duracionTotal;
                 document.getElementById('detalle-fecha-cita').textContent = fechaCita;
                 document.getElementById('detalle-horario').textContent = horario;
-                document.getElementById('detalle-especialista').textContent = especialista;
+                document.getElementById('detalle-especialista').textContent = especialistas.join(', ') || 'Por asignar';
+                document.getElementById('detalle-especialista-etiqueta').textContent = especialistas.length === 1
+                    ? 'ESPECIALISTA'
+                    : 'ESPECIALISTAS';
                 document.getElementById('detalle-contacto').textContent = contacto;
+
+                const estadoCitaTexto = {
+                    pendiente: 'Pendiente de confirmación',
+                    confirmada: 'Reserva confirmada',
+                    'en curso': 'En curso',
+                    completada: 'Completada',
+                    cancelada: 'Reserva cancelada',
+                }[estadoCita] || estadoCita;
+                const badgeReserva = document.getElementById('detalle-reserva-estado');
+                badgeReserva.textContent = estadoCitaTexto;
+                badgeReserva.className = `detalle-badge-reserva estado-cita-${estadoCita.replace(/\s+/g, '-')}`;
+
+                const motivoRechazoContenedor = document.getElementById('detalle-motivo-rechazo');
+                const motivoRechazoTexto = document.getElementById('detalle-motivo-rechazo-texto');
+                const pagoRechazado = estado.toLowerCase().includes('rechazado');
+                motivoRechazoContenedor.hidden = !pagoRechazado || !motivoRechazo;
+                motivoRechazoTexto.textContent = motivoRechazo;
 
                 // Datos del cliente final
                 document.getElementById('detalle-cliente-iniciales').textContent = iniciales;
@@ -446,7 +490,9 @@ if (tabs.length) {
                 const estadoLower = estado.toLowerCase();
                 if (estadoLower.includes('rechazado')) {
                     badgeEstado.className = 'estado-rechazado';
-                } else if (estadoLower.includes('pendiente') || estadoLower.includes('reembolso')) {
+                } else if (estadoLower.includes('reembolsado')) {
+                    badgeEstado.className = 'estado-reembolsado';
+                } else if (estadoLower.includes('pendiente') || estadoLower.includes('definir')) {
                     badgeEstado.className = 'estado-pendiente';
                 } else {
                     badgeEstado.className = 'estado-autorizado';

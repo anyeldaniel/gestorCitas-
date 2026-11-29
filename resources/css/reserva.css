@@ -346,6 +346,41 @@ h1, h2, h3, h4, h5, h6 {
     min-height: 420px;
 }
 
+.reserva-alerta {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid #e8c89f;
+    border-radius: 12px;
+    background: #fff7eb;
+    color: #80522d;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    line-height: 1.5;
+    opacity: 0;
+    transform: translateY(-5px);
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.reserva-alerta[hidden] {
+    display: none;
+}
+
+.reserva-alerta.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.reserva-alerta svg {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: #a76636;
+}
+
 .columna-servicios,
 .columna-calendario,
 .columna-horas {
@@ -601,7 +636,7 @@ h1, h2, h3, h4, h5, h6 {
     min-height: 30px;
 }
 
-.dia-calendario:hover:not(:disabled):not(.vacio) {
+.dia-calendario:hover:not(:disabled):not(.vacio):not(.pasado) {
     background: var(--border-light);
 }
 
@@ -690,6 +725,21 @@ h1, h2, h3, h4, h5, h6 {
     color: #ffffff;
     border-color: var(--brown-deep);
     font-weight: 700;
+}
+
+.hora-item:disabled,
+.hora-item.pasado {
+    color: var(--text-light);
+    background: #f7f3ed;
+    border-color: var(--border-light);
+    cursor: not-allowed;
+    opacity: 0.68;
+}
+
+.hora-item:disabled:hover,
+.hora-item.pasado:hover {
+    background: #f7f3ed;
+    border-color: var(--border-light);
 }
 
 .lista-horas::-webkit-scrollbar { width: 6px; }

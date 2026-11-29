@@ -59,6 +59,23 @@
         </div>
 
         <div class="reserva-grid">
+            @php($mensajeReserva = session('error') ?: $errors->first('fecha') ?: $errors->first('hora'))
+            <div
+                id="reserva-alerta"
+                class="reserva-alerta"
+                role="alert"
+                aria-live="assertive"
+                aria-hidden="{{ $mensajeReserva ? 'false' : 'true' }}"
+                data-mensaje-inicial="{{ $mensajeReserva }}"
+                @if(!$mensajeReserva) hidden @endif
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path stroke-linecap="round" d="M12 7v5l3 2"></path>
+                </svg>
+                <span id="reserva-alerta-mensaje">{{ $mensajeReserva }}</span>
+            </div>
+
             {{-- COLUMNA 1: SERVICIOS MÚLTIPLES --}}
             <section class="columna-servicios">
                 <header class="columna-header"><h3>Selecciona servicios</h3><span class="columna-numero">01</span></header>
@@ -117,18 +134,6 @@
             </div>
 
             {{-- INICIO DEL BLOQUE DE VALIDACIÓN DE SUPERPOSICIÓN DE CITAS --}}
-            @if(session('error'))
-                <div role="alert" style="background: #FCF3E3; color: #8A6D3B; padding: 15px; border-radius: 8px; font-size: 13px; width: 100%;">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            @error('hora')
-                <div style="background: #FADBD8; color: #900C3F; padding: 15px; border-radius: 8px; font-size: 13px; width: 100%;">
-                    <strong>¡Horario no disponible!</strong> {{ $message }}
-                </div>
-            @enderror
-
             @if(session('terapeutas_alternativos') && session('terapeutas_alternativos')->count() > 0)
                 <div style="background: #E2ECE9; border: 1px solid #BACEC6; padding: 20px; border-radius: 12px; width: 100%;">
                     <h4 style="color: #2C352D; margin-top: 0; font-family: 'Playfair Display', serif; font-size: 18px;">

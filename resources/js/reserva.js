@@ -44,6 +44,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const contenedorEspecialistas = document.getElementById('contenedor-especialistas');
     const btnConfirmar     = document.getElementById('btn-confirmar');
     const form             = document.getElementById('form-reserva');
+    const reservaAlerta    = document.getElementById('reserva-alerta');
+    const reservaAlertaMensaje = document.getElementById('reserva-alerta-mensaje');
+    let ocultarAlertaTimeout;
+
+    function mostrarAvisoReserva(mensaje) {
+        if (!reservaAlerta || !reservaAlertaMensaje || !mensaje) return;
+
+        window.clearTimeout(ocultarAlertaTimeout);
+        reservaAlertaMensaje.textContent = mensaje;
+        reservaAlerta.hidden = false;
+        reservaAlerta.setAttribute('aria-hidden', 'false');
+        requestAnimationFrame(() => reservaAlerta.classList.add('visible'));
+    }
+
+    function ocultarAvisoReserva() {
+        if (!reservaAlerta) return;
+
+        window.clearTimeout(ocultarAlertaTimeout);
+        reservaAlerta.classList.remove('visible');
+        reservaAlerta.setAttribute('aria-hidden', 'true');
+        ocultarAlertaTimeout = window.setTimeout(() => {
+            reservaAlerta.hidden = true;
+        }, 180);
+    }
+
+    const mensajeInicial = reservaAlerta?.dataset.mensajeInicial;
+    if (mensajeInicial) mostrarAvisoReserva(mensajeInicial);
 
     function obtenerAhoraCaracas() {
         const partes = new Intl.DateTimeFormat('en-CA', {
@@ -99,16 +126,30 @@ document.addEventListener('DOMContentLoaded', () => {
             const btn = document.createElement('button');
             btn.type = 'button'; btn.className = 'dia-calendario'; btn.textContent = dia;
             const fechaBtn = new Date(añoActual, mesActual, dia);
-            const hoySinHora = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+            const fechaIso = `${añoActual}-${String(mesActual + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+            const hoyIso = fechaHoyServidor || `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+            const esFechaPasada = fechaIso < hoyIso;
+            const esHoy = fechaIso === hoyIso;
 
-            if (fechaBtn < hoySinHora) { btn.disabled = true; btn.classList.add('pasado'); }
-            if (fechaBtn.getTime() === hoySinHora.getTime()) { btn.classList.add('hoy'); }
+            if (esFechaPasada) {
+                btn.classList.add('pasado');
+                btn.setAttribute('aria-disabled', 'true');
+                btn.setAttribute('aria-label', `${dia} ${MESES[mesActual]}: fecha pasada`);
+            }
+            if (esHoy) { btn.classList.add('hoy'); }
             if (fechaSeleccionada && fechaSeleccionada.dia === dia && fechaSeleccionada.mes === mesActual && fechaSeleccionada.año === añoActual) {
                 btn.classList.add('seleccionado');
             }
 
             btn.addEventListener('click', () => {
+                if (esFechaPasada) {
+                    mostrarAvisoReserva('No puedes agendar en una fecha que ya pasó. Selecciona hoy o un día futuro.');
+                    return;
+                }
                 fechaSeleccionada = { dia, mes: mesActual, año: añoActual };
+                horaSeleccionada = null;
+                if (inputHora) inputHora.value = '';
+                ocultarAvisoReserva();
                 renderCalendario(); actualizarFechaTexto(); renderHoras(); sincronizarInputs();
                 if(inputAlternativo) inputAlternativo.value = ''; 
             });
@@ -118,8 +159,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnPrevMes?.addEventListener('click', () => {
     const mesAnterior = new Date(añoActual, mesActual - 1, 1);
-    const mesActualHoy = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-    if (mesAnterior < mesActualHoy) return;
+    const [hoyAnio, hoyMes] = (fechaHoyServidor || `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`)
+        .split('-')
+        .map(Number);
+    const mesActualHoy = new Date(hoyAnio, hoyMes - 1, 1);
+    if (mesAnterior < mesActualHoy) {
+        mostrarAvisoReserva('No puedes agendar en una fecha que ya pasó. Selecciona hoy o un día futuro.');
+        return;
+    }
     mesActual--;
     if (mesActual < 0) { mesActual = 11; añoActual--; }
     renderCalendario();
@@ -135,13 +182,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const ahoraCaracas = obtenerAhoraCaracas();
         const fechaSeleccionadaIso = `${fechaSeleccionada.año}-${String(fechaSeleccionada.mes + 1).padStart(2, '0')}-${String(fechaSeleccionada.dia).padStart(2, '0')}`;
-        const esHoy = fechaSeleccionadaIso === (fechaHoyServidor || ahoraCaracas.fecha);
+        const esHoy = fechaSeleccionadaIso === ahoraCaracas.fecha;
+        let horariosPasados = 0;
         HORAS_DISPONIBLES.forEach(hora => {
             const btn = document.createElement('button');
             btn.type = 'button'; btn.className = 'hora-item'; btn.textContent = hora;
             if (esHoy && convertirHoraAMinutos(hora) <= ahoraCaracas.minutos) {
                 btn.disabled = true;
                 btn.classList.add('pasado');
+                horariosPasados++;
                 if (horaSeleccionada === hora) {
                     horaSeleccionada = null;
                     if (inputHora) inputHora.value = '';
@@ -149,13 +198,24 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (horaSeleccionada === hora) btn.classList.add('seleccionada');
             btn.addEventListener('click', () => { 
+                if (btn.disabled) {
+                    mostrarAvisoReserva('Esta hora ya pasó y no está disponible. Por favor selecciona un horario posterior.');
+                    return;
+                }
                 horaSeleccionada = hora; 
                 renderHoras(); 
                 sincronizarInputs();
+                ocultarAvisoReserva();
                 if(inputAlternativo) inputAlternativo.value = ''; 
             });
             listaHoras.appendChild(btn);
         });
+
+        if (esHoy && horariosPasados === HORAS_DISPONIBLES.length) {
+            mostrarAvisoReserva('Ya no quedan horarios disponibles para hoy. Por favor selecciona otra fecha.');
+        } else if (esHoy && horariosPasados > 0 && !horaSeleccionada) {
+            mostrarAvisoReserva('Esta hora ya pasó y no está disponible. Por favor selecciona un horario posterior.');
+        }
     }
 
     function actualizarFechaTexto() {
@@ -368,10 +428,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!response.ok) {
                     // Manejo del error 422 (Choque de horario con alternativas)
-                    if (data.alternativas) {
+                    const errorFechaHora = data.errors?.fecha?.[0] || data.errors?.hora?.[0];
+                    if (errorFechaHora) {
+                        mostrarAvisoReserva(errorFechaHora);
+                    } else if (data.alternativas) {
                         mostrarError(data.message || 'El especialista seleccionado ya tiene una reserva en este horario.', data.alternativas);
-                    } else if (data.errors && data.errors.hora) {
-                        mostrarError(data.errors.hora[0]);
                     } else if (data.message) {
                         mostrarError(data.message);
                     } else {

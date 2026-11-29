@@ -153,6 +153,23 @@
                                 ->where('estado_reembolso', '!=', 'pendiente')
                                 ->map(fn ($pagoAprobado) => ['id' => $pagoAprobado->id, 'monto' => $pagoAprobado->monto_anticipado])
                                 ->values();
+                            $serviciosDetalle = $pago->cita->serviciosParaTrabajador()->map(function ($servicio) use ($pago, $trabajadoresServicios) {
+                                $trabajadorId = $servicio->pivot->trabajador_id
+                                    ?? ((int) $servicio->id === (int) $pago->cita->servicio_id
+                                        ? $pago->cita->trabajador_id
+                                        : null);
+
+                                return [
+                                    'nombre' => $servicio->nombre_servicio,
+                                    'duracion' => (int) ($servicio->duracion_minutos ?? 0),
+                                    'especialista' => $trabajadoresServicios->get($trabajadorId)?->nombre ?? 'Por asignar',
+                                ];
+                            })->values();
+                            $especialistasDetalle = $serviciosDetalle
+                                ->pluck('especialista')
+                                ->reject(fn ($nombre) => $nombre === 'Por asignar')
+                                ->unique()
+                                ->values();
                         @endphp
                         
                         <tr data-estado="{{ $pago->estado_reembolso ? 'reembolso' : $pago->estado_pago }}"
@@ -236,11 +253,13 @@
                                             data-monto="${{ number_format($pago->monto_anticipado, 2) }}"
                                             data-fecha="{{ $pago->created_at->format('d M Y · h:i A') }}"
                                             data-estado="{{ $estadoTexto }}"
-                                            data-servicio="{{ $pago->cita->servicio->nombre_servicio ?? 'No asignado' }}"
-                                            data-duracion="{{ $pago->cita->servicio->duracion_minutos ?? '0' }} minutos"
+                                            data-servicios='@json($serviciosDetalle)'
+                                            data-especialistas='@json($especialistasDetalle)'
+                                            data-duracion-total="{{ $serviciosDetalle->sum('duracion') }} minutos"
                                             data-fecha-cita="{{ $pago->cita->fecha ? \Carbon\Carbon::parse($pago->cita->fecha)->translatedFormat('l, d \d\e F \d\e Y') : 'No definida' }}"
                                             data-horario="{{ $pago->cita->hora ?? 'No definida' }}"
-                                            data-especialista="{{ $pago->cita->trabajador->nombre ?? 'Por asignar' }}"
+                                            data-cita-estado="{{ $pago->cita->estado }}"
+                                            data-motivo-rechazo="{{ $pago->motivo_rechazo ?? '' }}"
                                             data-contacto="{{ $cliente->telefono ?? 'Sin teléfono' }}">
                                         Ver detalle
                                     </button>
@@ -307,10 +326,11 @@
                 <div class="nota-icono">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                 </div>
-                <p id="modal-mensaje-nota">La reserva de <strong>Cliente</strong> quedará confirmada al aprobar el pago.</p>
+                <p id="modal-mensaje-nota">La reserva quedará confirmada al aprobar el pago.</p>
             </div>
 
             <p id="modal-mensaje" class="mensaje-alerta-descripcion hidden"></p>
+            <label id="etiqueta-motivo-rechazo" class="etiqueta-motivo hidden" for="motivo-rechazo">Motivo del rechazo</label>
             <textarea id="motivo-rechazo" class="textarea-motivo hidden" rows="3" minlength="5" maxlength="500" placeholder="Escribe el motivo del rechazo aquí..."></textarea>
             
             <div id="campos-reembolso-pago" class="textarea-motivo hidden">
@@ -380,10 +400,10 @@
 
             <div class="detalle-tarjeta-cita">
                 <div class="detalle-cita-grid">
-                    <span class="detalle-cita-item">
-                        <span class="detalle-dato-label">SERVICIO</span>
-                        <strong id="detalle-servicio">Masaje Anti-estrés</strong>
-                    </span>
+                    <div class="detalle-cita-item detalle-cita-item--full">
+                        <span class="detalle-dato-label">SERVICIOS</span>
+                        <ul id="detalle-servicio" class="detalle-lista-servicios"></ul>
+                    </div>
                     <span class="detalle-cita-item">
                         <span class="detalle-dato-label">DURACIÓN</span>
                         <strong id="detalle-duracion">75 minutos</strong>
@@ -397,7 +417,7 @@
                         <strong id="detalle-horario">14:30 - 15:45</strong>
                     </span>
                     <span class="detalle-cita-item">
-                        <span class="detalle-dato-label">ESPECIALISTA</span>
+                        <span class="detalle-dato-label" id="detalle-especialista-etiqueta">ESPECIALISTA</span>
                         <strong id="detalle-especialista">Por asignar</strong>
                     </span>
                     <span class="detalle-cita-item">
@@ -405,6 +425,11 @@
                         <strong id="detalle-contacto">04123691316</strong>
                     </span>
                 </div>
+            </div>
+
+            <div class="detalle-motivo-rechazo" id="detalle-motivo-rechazo" hidden>
+                <strong>Motivo del rechazo</strong>
+                <p id="detalle-motivo-rechazo-texto"></p>
             </div>
 
             <div class="detalle-cliente-card">

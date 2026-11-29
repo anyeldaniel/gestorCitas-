@@ -42,6 +42,54 @@ class CancelacionPagoTest extends TestCase
         ]);
     }
 
+    public function test_verificacion_presents_rejected_multi_service_appointment_details(): void
+    {
+        $recepcion = $this->crearUsuario('recepcion');
+        $cita = $this->crearCita();
+        $trabajadorPrincipal = User::findOrFail($cita->trabajador_id);
+        $trabajadorPrincipal->update(['nombre' => 'Especialista Uno']);
+        $trabajadorSecundario = $this->crearUsuario('trabajador');
+        $trabajadorSecundario->update(['nombre' => 'Especialista Dos']);
+        $servicioSecundario = Servicio::create([
+            'nombre_servicio' => 'Tratamiento Facial',
+            'precio' => 45,
+            'duracion_minutos' => 30,
+        ]);
+        $cita->servicios()->attach([
+            $cita->servicio_id => ['trabajador_id' => $trabajadorPrincipal->id],
+            $servicioSecundario->id => ['trabajador_id' => $trabajadorSecundario->id],
+        ]);
+        $cita->update(['estado' => 'cancelada']);
+        $pago = $this->crearPago($cita, 'rechazado');
+        $pago->update(['motivo_rechazo' => 'Comprobante inválido']);
+
+        $this->actingAs($recepcion)
+            ->get(route('pago.verificar'))
+            ->assertOk()
+            ->assertSee('data-estado="Rechazado"', false)
+            ->assertSee('data-cita-estado="cancelada"', false)
+            ->assertSee('data-duracion-total="90 minutos"', false)
+            ->assertSee('Masaje')
+            ->assertSee('Tratamiento Facial')
+            ->assertSee('Especialista Uno')
+            ->assertSee('Especialista Dos')
+            ->assertSee('Comprobante inválido');
+    }
+
+    public function test_verificacion_keeps_approved_payment_and_confirmed_appointment_data(): void
+    {
+        $recepcion = $this->crearUsuario('recepcion');
+        $cita = $this->crearCita();
+        $cita->update(['estado' => 'confirmada']);
+        $this->crearPago($cita, 'aprobado');
+
+        $this->actingAs($recepcion)
+            ->get(route('pago.verificar'))
+            ->assertOk()
+            ->assertSee('data-estado="Autorizado"', false)
+            ->assertSee('data-cita-estado="confirmada"', false);
+    }
+
     public function test_cancelar_por_trabajador_deja_reembolso_aprobado_pendiente_de_definir(): void
     {
         $trabajador = $this->crearUsuario('trabajador');
